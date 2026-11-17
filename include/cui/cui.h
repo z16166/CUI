@@ -1513,6 +1513,8 @@ typedef struct cui_grid_column {
     int priority;              /* 0 always shown; when the grid is too narrow, columns with a
                                 * priority hide, the highest number first, until the rest fit */
     bool descending_first;     /* the first click sorts high to low, as counts, sizes and dates are read */
+    bool stretch;              /* takes the spare width; without one the last shown column does.
+                                * Its edge does not drag: its width is the space that is left */
 } cui_grid_column;
 typedef struct cui_grid_opts {
     int _;
