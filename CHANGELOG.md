@@ -29,6 +29,7 @@ What changed in CUI, newest first. Every component mentioned here runs live in t
 
 ### Fixed
 
+- A context menu opened at the pointer closes on any press outside it, the row or card it hangs off included. A dropdown keeps its trigger as a toggle.
 - A context menu is as wide as its items, not at least as wide as the control it opens over: a right click on a full width row no longer gives a menu as wide as the list. Dropdowns that match their field still do.
 - With text shaping on, wrapped Persian and Arabic text no longer reshapes on every frame: its widths stay cached between frames and line breaks are found from the shaped advances, then checked exactly. Scrolling a long screen of Persian text went from about 30 ms a frame to about 6 ms in the contributor's measurements ([#13](https://github.com/yappologistic/CUI/pull/13)).
 - Windows: the system's title bar turns dark or light with the app's theme also when the app switches it with `cui_set_theme`, as the gallery's theme button does; it followed only the theme the window opened with and the system's setting ([#138](https://github.com/yappologistic/CUI/issues/138)).
