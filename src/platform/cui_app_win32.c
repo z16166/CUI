@@ -56,6 +56,9 @@ typedef struct {
     PFN_wglSwapIntervalEXT set_swap_interval;
     bool painted;          /* a frame has reached the window since it was shown */
     bool opaque;           /* layered alpha has been raised: a frame is on the window */
+    /* The window is shown on the first frame, so a maximize or restore called while it is
+     * still hidden has no window state to read: the state to show it in is kept here. */
+    cui_window_state show_state;
     BITMAPINFO bmi;
     HANDLE timer;          /* timed waits: high resolution where Windows has it (10 1803 and later) */
     int frame_dark;        /* the theme the system's frame was last set to: 1 dark, 0 light, -1 not yet */
@@ -654,6 +657,7 @@ bool cui__plat_init(cui_app *app) {
     /* invisible until the first frame lands: the compositor would otherwise show
      * its blank surface for a frame, which reads as a white flash on a dark theme */
     SetLayeredWindowAttributes(w->hwnd, 0, 0, LWA_ALPHA);
+    w->show_state = pl && pl->state == CUI_WINDOW_MAXIMIZED ? CUI_WINDOW_MAXIMIZED : CUI_WINDOW_NORMAL;
     DragAcceptFiles(w->hwnd, TRUE);   /* files dropped from Explorer arrive as WM_DROPFILES */
     w->scale = cui__win32_window_scale(w->hwnd);
     RECT cr, outer;
@@ -710,8 +714,11 @@ void cui__plat_show(cui_app *app) {
     /* The window is empty until a frame lands on it, so the background has to be
      * painted in the theme's colour until then, not left to the system. */
     w->painted = false;
-    const cui_window_placement *pl = app->desc.placement;
-    ShowWindow(w->hwnd, pl && pl->state == CUI_WINDOW_MAXIMIZED ? SW_SHOWMAXIMIZED : SW_SHOWDEFAULT);
+    /* the state asked for since the window was created, which a maximize, minimize
+     * or restore before the first frame has already set */
+    int cmd = w->show_state == CUI_WINDOW_MAXIMIZED ? SW_SHOWMAXIMIZED
+            : w->show_state == CUI_WINDOW_MINIMIZED ? SW_SHOWMINIMIZED : SW_SHOW;
+    ShowWindow(w->hwnd, cmd);
     UpdateWindow(w->hwnd);
 }
 
@@ -870,11 +877,26 @@ void cui__plat_gl_release(cui_app *app) {
 
 void cui__plat_maximize(cui_app *app) {
     cui__win32 *w = cui__w(app);
-    if (w && w->hwnd) { cui__win32_transition(app); ShowWindow(w->hwnd, SW_SHOWMAXIMIZED); }
+    if (w && w->hwnd) {
+        w->show_state = CUI_WINDOW_MAXIMIZED;
+        cui__win32_transition(app);
+        ShowWindow(w->hwnd, SW_SHOWMAXIMIZED);
+    }
 }
 
-void cui__plat_minimize(cui_app *app) { cui__win32_transition(app); ShowWindow(cui__w(app)->hwnd, SW_MINIMIZE); }
-void cui__plat_restore(cui_app *app) { cui__win32_transition(app); ShowWindow(cui__w(app)->hwnd, SW_RESTORE); }
+void cui__plat_minimize(cui_app *app) {
+    cui__win32 *w = cui__w(app);
+    w->show_state = CUI_WINDOW_MINIMIZED;
+    cui__win32_transition(app);
+    ShowWindow(w->hwnd, SW_MINIMIZE);
+}
+
+void cui__plat_restore(cui_app *app) {
+    cui__win32 *w = cui__w(app);
+    w->show_state = CUI_WINDOW_NORMAL;
+    cui__win32_transition(app);
+    ShowWindow(w->hwnd, SW_RESTORE);
+}
 
 cui_window_state cui__plat_window_state(cui_app *app) {
     HWND hwnd = cui__w(app)->hwnd;
